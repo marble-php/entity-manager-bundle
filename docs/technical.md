@@ -20,7 +20,11 @@ The `DefaultEntityIoProvider` is based on the tagged `EntityReader` implementati
 custom repository service locator. It assumes you want to use a single `EntityWriter` implementation
 which you have registered in the service container under the interface name.
 
-### 5. Entity manager auto-wiring
+### 5. Entity manager auto-wiring and kernel reset
 The bundle registers the `marble.entity_manager.entity_manager` service into the service container.
 Simply type-hint `Marble\EntityManager\EntityManager` in your service constructor or controller method,
 and the container will inject it.
+
+The service is also tagged with `kernel.reset` (`method: clear`), so Symfony automatically calls
+`EntityManager::clear()` between requests in long-running PHP worker runtimes (such as FrankenPHP worker
+mode, RoadRunner, Swoole, and Symfony Messenger workers) as well as between test requests.

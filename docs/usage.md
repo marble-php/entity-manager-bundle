@@ -48,3 +48,18 @@ your custom repositories wherever you need them.
 class SomeEntityRepository extends CustomRepository
 ```
 
+### Long-running worker runtimes (FrankenPHP, Messenger, etc.)
+
+In worker runtimes where the Symfony container stays alive across multiple requests or messages,
+the bundle automatically hooks `EntityManager::clear()` into Symfony's `kernel.reset` lifecycle.
+This clears the `UnitOfWork` (identity map, managed entities, pending changes) and `QueryResultCache`
+between executions.
+
+To avoid leaking state across requests in your own code:
+- **Keep readers, writers, custom repositories, and event listeners stateless**, or implement
+  `Symfony\Contracts\Service\ResetInterface` on any service that holds per-request state.
+- **Do not store `Entity` instances in long-lived services or caches** across requests; store `Identifier`
+  or `EntityReference` instead.
+- **Ensure database transactions are rolled back** on exceptions or request termination, as `EntityManager::clear()`
+  does not manage underlying database connections or transactions.
+

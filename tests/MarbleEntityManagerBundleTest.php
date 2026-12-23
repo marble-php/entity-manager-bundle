@@ -17,6 +17,8 @@ use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\ServiceLocator;
+use Symfony\Component\HttpKernel\DependencyInjection\ResettableServicePass;
+use Symfony\Component\HttpKernel\DependencyInjection\ServicesResetter;
 
 class MarbleEntityManagerBundleTest extends MockeryTestCase
 {
@@ -79,5 +81,47 @@ class MarbleEntityManagerBundleTest extends MockeryTestCase
         $repo = $locator->get(TestEntity::class);
         $this->assertInstanceOf(TestRepository::class, $repo);
         $this->assertEquals(TestEntity::class, $repo->getEntityClassName());
+    }
+
+    public function testEntityManagerIsResetByKernelReset(): void
+    {
+        $container = new ContainerBuilder(new ParameterBag([
+            'kernel.debug'       => true,
+            'kernel.environment' => 'test',
+            'kernel.build_dir'   => __DIR__ . '/../var/cache/test',
+        ]));
+
+        $bundle    = new MarbleEntityManagerBundle();
+        $extension = $bundle->getContainerExtension();
+
+        $bundle->build($container);
+        $container->registerExtension($extension);
+        $container->loadFromExtension($extension->getAlias());
+
+        $container->register(EntityWriter::class);
+        $container->register('services_resetter', ServicesResetter::class)
+            ->setArguments([[], []])
+            ->setPublic(true);
+        $container->addCompilerPass(new ResettableServicePass());
+
+        $container->compile();
+
+        $resetTagged = $container->findTaggedServiceIds('kernel.reset');
+        $this->assertArrayHasKey('marble.entity_manager.entity_manager', $resetTagged);
+        $this->assertSame([['method' => 'clear']], $resetTagged['marble.entity_manager.entity_manager']);
+
+        /** @var EntityManager $entityManager */
+        $entityManager = $container->get('marble.entity_manager.entity_manager');
+        $entityManager->persist(new TestEntity());
+
+        $this->assertSame(1, $entityManager->getEntityCount());
+        $this->assertTrue($entityManager->hasPendingChanges());
+
+        /** @var ServicesResetter $resetter */
+        $resetter = $container->get('services_resetter');
+        $resetter->reset();
+
+        $this->assertSame(0, $entityManager->getEntityCount());
+        $this->assertFalse($entityManager->hasPendingChanges());
     }
 }

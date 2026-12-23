@@ -6,6 +6,8 @@ services:
             $ioProvider: '@Marble\EntityManager\Contract\EntityIoProvider'
             $dispatcher: '@?Psr\EventDispatcher\EventDispatcherInterface'
         public: true
+        tags:
+            - { name: 'kernel.reset', method: 'clear' }
 
     Marble\EntityManager\EntityManager: '@marble.entity_manager.entity_manager'
 
